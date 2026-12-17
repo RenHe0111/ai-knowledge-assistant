@@ -56,6 +56,29 @@ export function makeRequest(text: string): ChatRequest {
   }
 }
 
+export function mockStreamChat(
+  fullText: string,
+  onChunk: (chunk: string) => void,
+  onDone: () => void,
+): () => void {
+  let index: number = 0
+  const indexInterval = setInterval(() => {
+    const currentText = fullText[index] || undefined
+    if (currentText) onChunk(currentText)
+    index ++
+    if (index >= fullText?.length) {
+      return doneFun()
+    }
+  }, 50)
+  const doneFun = function() {
+    clearInterval(indexInterval)
+    onDone()
+  }
+  return () => {
+    doneFun()
+  }
+}
+
 export async function mockChat(req: ChatRequest): Promise<ChatResponse> {
   await new Promise((resolve) => setTimeout(resolve, 500))
   return {

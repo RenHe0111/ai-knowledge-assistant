@@ -1,17 +1,25 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { type Message } from '@/types/chat'
-defineProps<{ message: Message }>()
+import { renderMarkdown } from '@/utils/markdown'
+
+const props = defineProps<{ message: Message }>()
 const emit = defineEmits<{
   (e: 'delete', id: number): void
   (e: 'retry', msg: Message): void
 }>()
+
+const safeHtml = computed(() =>
+  props.message.role === 'assistant' ? renderMarkdown(props.message.content) : '',
+)
 </script>
 
 <template>
   <li>
     <div class="details">
       <p class="role">{{ message.role }}</p>
-      <p class="content">{{ message.content }}</p>
+      <p v-if="message.role === 'assistant'" class="content" v-html="safeHtml"></p>
+      <p v-else class="content">{{ message.content }}</p>
       <button @click="emit('delete', message.id)">删除</button>
     </div>
     <div v-if="message.status">

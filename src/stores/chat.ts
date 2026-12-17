@@ -32,6 +32,14 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  function appendMessageContent(id: number, chunk: string) {
+    const target = messages.value.find(item => item.id === id)
+    if (target) {
+      target.content += chunk
+    }
+    return target
+  }
+
   function clearMessages() {
     messages.value = []
   }
@@ -50,5 +58,5 @@ export const useChatStore = defineStore('chat', () => {
     return c
   }
 
-  return { conversations, currentId, setCurrentId, addConversation, currentConversation, currentTitle, messages, addMessage, deleteMessage, updateMessageStatus, clearMessages }
+  return { conversations, currentId, setCurrentId, addConversation, currentConversation, currentTitle, messages, addMessage, deleteMessage, updateMessageStatus, clearMessages, appendMessageContent }
 })

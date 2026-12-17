@@ -6,6 +6,7 @@ import {
   type LoadingStatus,
   fetchMessages,
   mockChat,
+  mockStreamChat,
   makeRequest,
 } from '@/types/chat'
 import { storeToRefs } from 'pinia'
@@ -20,6 +21,12 @@ const input = ref('')
 
 const status = ref<LoadingStatus>('idle')
 
+let stopStream: (() => void) | null = null
+
+function stopGenerating() {
+  stopStream?.()
+}
+
 async function send() {
   if (!input.value) return
   const text = input.value // 先存下来，下一步要清空输入框
@@ -33,8 +40,15 @@ async function send() {
     if (text === '失败') throw new Error('测试失败')
     const res = await mockChat(makeRequest(text))
     chatStore.updateMessageStatus(userMsg.id, 'sent')
-    chatStore.addMessage(res.message.content, res.message.role) // AI 回复，默认 sent
-    status.value = 'success'
+    const aiMsg = chatStore.addMessage('', res.message.role)
+    chatStore.updateMessageStatus(aiMsg.id, 'sending')
+    stopStream = mockStreamChat(res.message.content, (chunk) => {
+      chatStore.appendMessageContent(aiMsg.id, chunk)
+    }, () => {
+      chatStore.updateMessageStatus(aiMsg.id, 'sent')
+      status.value = 'success'
+      stopStream = null
+    })
   } catch (e) {
     console.log(e)
     chatStore.updateMessageStatus(userMsg.id, 'error')
@@ -43,15 +57,17 @@ async function send() {
 }
 
 async function retryMessage(msg: Message) {
-  // 在这里填
   chatStore.updateMessageStatus(msg.id, 'sending')
+  status.value = 'loading'              // 开始重试
   try {
     const res = await mockChat(makeRequest(msg.content))
-    chatStore.updateMessageStatus(msg.id, 'sent')   // 补这一行
+    chatStore.updateMessageStatus(msg.id, 'sent')
     chatStore.addMessage(res.message.content, res.message.role)
+    status.value = 'success'            // 成功收尾
   } catch (e) {
     console.log(e)
     chatStore.updateMessageStatus(msg.id, 'error')
+    status.value = 'error'              // 失败也同步
   }
 }
 
@@ -131,6 +147,7 @@ onMounted(() => {
     <button @click="goTo(2)">会话 2</button>
     <input v-model="input" placeholder="输入一句话" @keyup.enter="send" />
     <button @click="send">发送</button>
+    <button v-if="status === 'loading'" @click="stopGenerating">停止生成</button>
     <button @click="chatStore.clearMessages">清空对话</button>
     <button @click="pickFirst">获取第一条消息</button>
   </div>
